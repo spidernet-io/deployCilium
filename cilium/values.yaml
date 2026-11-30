@@ -210,6 +210,10 @@ hubble:
     # enabled: ["dns:query;ignoreAAAA", "drop", "tcp", "flow", "icmp", "http"]
 
 certgen:
+  # Cilium 1.20 defaults this to true, but the certgen CA is only valid for 3 years
+  # while hubble.tls.auto.certValidityDuration issues 100-year leaf certs, which
+  # makes the hubble-generate-certs job fail.
+  enforceCAValidityThroughoutLeavesDuration: false
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
