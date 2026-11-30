@@ -187,8 +187,9 @@ fi
 
 if [ "${HELM_DRY_RUN}" != "true" ] && [ "${PRINT_IMAGES}" != "true" ] && [ "${PREPULL_IMAGES}" != "true" ] && \
     [ "$ENABLE_gatewayAPI" == "true" ] && ( ! kubectl get gatewayclasses &>/dev/null ) ;then
-    echo "从远端应用 Gateway API"
-    kubectl apply -f "${CURRENT_DIR_PATH}/gateway-api/*"
+    echo "应用本地 Gateway API CRD"
+    # httproutes CRD 超过 client-side apply 的 annotation 大小上限，必须使用 server-side apply
+    kubectl apply --server-side -f "${CURRENT_DIR_PATH}/gateway-api/"
 fi
 
 
@@ -198,15 +199,19 @@ HELM_OPTIONS+="\
   --set image.repository=${QUAY_IMAGE_REPO}/cilium/cilium \
   --set image.useDigest=false \
   --set certgen.image.repository=${QUAY_IMAGE_REPO}/cilium/certgen \
+  --set certgen.image.useDigest=false \
   --set hubble.relay.image.repository=${QUAY_IMAGE_REPO}/cilium/hubble-relay \
   --set hubble.relay.image.useDigest=false \
   --set hubble.ui.backend.image.repository=${QUAY_IMAGE_REPO}/cilium/hubble-ui-backend \
+  --set hubble.ui.backend.image.useDigest=false \
   --set hubble.ui.frontend.image.repository=${QUAY_IMAGE_REPO}/cilium/hubble-ui \
+  --set hubble.ui.frontend.image.useDigest=false \
   --set envoy.image.repository=${QUAY_IMAGE_REPO}/cilium/cilium-envoy  \
   --set envoy.image.useDigest=false  \
   --set operator.image.repository=${QUAY_IMAGE_REPO}/cilium/operator  \
   --set operator.image.useDigest=false  \
   --set nodeinit.image.repository=${QUAY_IMAGE_REPO}/cilium/startup-script \
+  --set nodeinit.image.useDigest=false \
   --set preflight.image.repository=${QUAY_IMAGE_REPO}/cilium/cilium \
   --set preflight.image.useDigest=false \
   --set clustermesh.apiserver.image.repository=${QUAY_IMAGE_REPO}/cilium/clustermesh-apiserver \
