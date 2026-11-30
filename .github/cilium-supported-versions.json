@@ -13,6 +13,13 @@
       "latest_version": "1.19.11",
       "updated_at": "2026-11-20T02:27:32Z",
       "enabled": true
+    },
+    {
+      "minor": "1.20",
+      "branch": "cilium/release-v1.20",
+      "latest_version": "",
+      "updated_at": "",
+      "enabled": true
     }
   ]
 }
