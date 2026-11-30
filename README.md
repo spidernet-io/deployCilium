@@ -123,7 +123,7 @@ cilium/
     export K8S_API_IP="10.0.1.11"
     export K8S_API_PORT="6443"
     export HUBBLE_WEBUI_NODEPORT_PORT="31000"
-    export INTEGRATE_ISTIO="false"
+    export ENABLE_INTEGRATE_ISTIO="false"
     ./setup.sh
     ```
 
@@ -141,7 +141,7 @@ cilium/
     export K8S_API_IP="10.0.1.11"
     export K8S_API_PORT="6443"
     export HUBBLE_WEBUI_NODEPORT_PORT="31000"
-    export INTEGRATE_ISTIO="false"
+    export ENABLE_INTEGRATE_ISTIO="false"
     ./setup.sh
     ```
 
@@ -204,7 +204,7 @@ export CLUSTERMESH_APISERVER_NODEPORT="31001"
 export K8S_API_IP="10.0.1.11"
 export K8S_API_PORT="6443"
 export HUBBLE_WEBUI_NODEPORT_PORT="31000"
-export INTEGRATE_ISTIO="false"
+export ENABLE_INTEGRATE_ISTIO="false"
 # 如需使用上游原始镜像仓库，取消下面一行
 # export DAOCLOUD_IMAGE_REPO="false"
 PRINT_IMAGES="true" ./setup.sh > images.txt
@@ -236,7 +236,7 @@ export CLUSTERMESH_APISERVER_NODEPORT="31001"
 export K8S_API_IP="10.0.1.11"
 export K8S_API_PORT="6443"
 export HUBBLE_WEBUI_NODEPORT_PORT="31000"
-export INTEGRATE_ISTIO="false"
+export ENABLE_INTEGRATE_ISTIO="false"
 # export DAOCLOUD_IMAGE_REPO="false"
 
 PREPULL_IMAGES="true" \
@@ -282,7 +282,7 @@ export CLUSTERMESH_APISERVER_NODEPORT="31001"
 export K8S_API_IP="10.0.1.11"
 export K8S_API_PORT="6443"
 export HUBBLE_WEBUI_NODEPORT_PORT="31000"
-export INTEGRATE_ISTIO="false"
+export ENABLE_INTEGRATE_ISTIO="false"
 # 与准备镜像时保持一致
 # export DAOCLOUD_IMAGE_REPO="false"
 export OFFLINE_REGISTRY="<火种镜像仓库地址>"
@@ -317,7 +317,7 @@ export POD_v6Block="64"
 > * K8S_API_IP 和 K8S_API_PORT 表示本集群 Kubernetes API 服务器的地址，它用于在不需要 kube-proxy 时，cilium 也能访问 api server，为集群提供 service 能力。因此，这个地址不能是 clusterIP，而必须是单个主机的 Kubernetes API 服务器的物理地址，或者通过 keepalived 等工具实现的高可用地址。
 > * HUBBLE_WEBUI_NODEPORT_PORT 是 cilium 的可观测性 GUI 的 nodePort 号，可手动指定一个在合法的 nodePort 范围内的地址（通常在 30000-32767 ）
 > * cilium 遵循 K8S 集群的 clusterIP CIDR 设置。并且，cilium 在实现多集群互联时，允许不同集群的 clusterIP CIDR 是重叠的
-> * INTEGRATE_ISTIO 表示是否 istio 会工作在 cilium 网络中，如果是 true ，会为调优 cilium 的工作参数
+> * ENABLE_INTEGRATE_ISTIO 表示是否 istio 会工作在 cilium 网络中，如果是 true ，会为调优 cilium 的工作参数（`socketLB.hostNamespaceOnly=true`、`cni.exclusive=false`）。只要集群中有注入了 istio sidecar 的 Pod，就必须设置为 true，详见 [cilium 和 istio 一起工作](#cilium-和-istio-一起工作)
 > * DAOCLOUD_IMAGE_REPO 控制是否使用 DaoCloud 镜像源。默认 `true`，把 `quay.io` / `ghcr.io` 切换为 `quay.m.daocloud.io` / `ghcr.m.daocloud.io`；设为 `false` 则使用上游原始镜像仓库。在线安装、离线镜像准备、离线集群安装三者必须保持一致
 > * OFFLINE_REGISTRY 火种镜像仓库地址。设置后，脚本在实际安装和 dry-run 时会自动把所有 cilium 镜像仓库前缀加上 `${OFFLINE_REGISTRY}/`，无需手动编写 EXTRA_HELM_OPTIONS。在 PREPULL_IMAGES 模式下用于 retag 并推送（旧变量名 OFFLINE_GLOBAL_REGISTRY 仍兼容）
 > * EXTRA_HELM_OPTIONS 透传额外的 Helm 参数，用于脚本未覆盖的定制需求
@@ -434,7 +434,7 @@ kubectl delete sa -n kube-system calico-kube-controllers calico-cni-plugin calic
 kubectl delete clusterrolebinding calico-cni-plugin calico-kube-controllers calico-node || true
 ```
 
-2. 进入到 cilium 子目录，在**每个节点**上执行 `uninstall_calico.sh`，用于清理每个节点上残留的 Calico 网络资源。包括其 CNI 配置文件，iptables 规则等。
+2. 进入到 cilium 子目录，在**每个节点**上执行 `uninstall_calico.sh`，用于清理每个节点上残留的 Calico 网络资源。包括其 CNI 配置文件，iptables 规则，`vxlan.calico` 隧道网卡，以及 Calico 写入的 Pod 子网路由和 blackhole 路由（这些路由落在 POD CIDR 内，不清理会导致 cilium 将来分配给新节点的重叠 podCIDR 不可达）。删除隧道网卡后，尚未接入 cilium 的存量 Pod 跨节点通信会中断，请紧接着执行第 3 步。
 
 ```bash
 chmod +x ./uninstall_calico.sh
@@ -455,7 +455,18 @@ chmod +x ./restartAllPods.sh
 
 当 istion 和 cilium 一起工作时， [官方文档](https://docs.cilium.io/en/latest/network/servicemesh/istio/) 说明需要进行双方的参数适配
 
-- 在 cilium 安装过程中，打开 export INTEGRATE_ISTIO="true" 参数，会调整 cilium 的工作参数
+- 在 cilium 安装过程中，打开 export ENABLE_INTEGRATE_ISTIO="true" 参数，会调整 cilium 的工作参数
+
+    如果不打开，cilium 的 socket LB 会在 Pod 内把 ClusterIP 直接替换为后端 Pod IP，sidecar 无法识别目标 Service，
+    请求会以明文经 PassthroughCluster 发出，不走 mTLS。目标服务配置了按来源身份放行的 AuthorizationPolicy 时，会返回 403。
+
+    判断集群中是否有 sidecar 时，注意 istio 原生 sidecar 模式下 istio-proxy 位于 `initContainers` 中：
+
+    ```bash
+    kubectl get pods -A -o json | jq -r '.items[] | select([.spec.initContainers[]?.name, .spec.containers[].name] | index("istio-proxy")) | .metadata.namespace + "/" + .metadata.name'
+    ```
+
+    对已安装的集群打开该参数后，Pod 内已经建立的长连接仍会走旧路径，需要重启相关业务 Pod 让其重建连接。
 
 - 在使用中，不要同时使用  cilium 和 istio 的 L7 HTTP policy
 
