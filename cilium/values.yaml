@@ -92,6 +92,11 @@ nodeinit:
 # This means both the Cilium agent and the Envoy proxy not only share the same lifecycle but also the same blast radius in the event of a compromise
 envoy:
   enabled: true
+  # 配置变更后自动滚动重启 envoy，避免 helm upgrade 后新配置不生效
+  rollOutPods: true
+
+# cilium-config 变更后自动滚动重启 cilium agent，避免 helm upgrade 后新配置不生效
+rollOutCiliumPods: true
 
 bgpControlPlane:
   enabled: true
@@ -245,6 +250,7 @@ tls:
 
 operator:
   replicas: 1
+  rollOutPods: true
 #   affinity:
 #     nodeAffinity:
 #       requiredDuringSchedulingIgnoredDuringExecution:
