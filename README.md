@@ -434,7 +434,7 @@ kubectl delete sa -n kube-system calico-kube-controllers calico-cni-plugin calic
 kubectl delete clusterrolebinding calico-cni-plugin calico-kube-controllers calico-node || true
 ```
 
-2. 进入到 cilium 子目录，在**每个节点**上执行 `uninstall_calico.sh`，用于清理每个节点上残留的 Calico 网络资源。包括其 CNI 配置文件，iptables 规则等。
+2. 进入到 cilium 子目录，在**每个节点**上执行 `uninstall_calico.sh`，用于清理每个节点上残留的 Calico 网络资源。包括其 CNI 配置文件，iptables 规则，`vxlan.calico` 隧道网卡，以及 Calico 写入的 Pod 子网路由和 blackhole 路由（这些路由落在 POD CIDR 内，不清理会导致 cilium 将来分配给新节点的重叠 podCIDR 不可达）。删除隧道网卡后，尚未接入 cilium 的存量 Pod 跨节点通信会中断，请紧接着执行第 3 步。
 
 ```bash
 chmod +x ./uninstall_calico.sh
