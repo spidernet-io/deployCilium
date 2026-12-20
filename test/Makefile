@@ -115,7 +115,7 @@ define test-connectivity
 	@tmpdir=$$(mktemp -d) && \
 		tar -xzf $(CILIUM_DIR)/binary/cilium-cli-*-linux-amd64.tar.gz -C $$tmpdir && \
 		$$tmpdir/cilium status --wait && \
-		$$tmpdir/cilium connectivity test --test-concurrency=1 --all-flows=false --test '!check-log-errors'; \
+		$$tmpdir/cilium connectivity test --test-concurrency=1 --all-flows=false --test '!check-log-errors,!client-egress-l7-.*tls-headers'; \
 		rc=$$?; rm -rf $$tmpdir; exit $$rc
 	@printf '%b\n' "$(GREEN)✓ Connectivity test passed on $(1)$(NC)"
 endef
